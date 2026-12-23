@@ -30,7 +30,7 @@ B2C 소비자를 위한 **가짜 리뷰 판별 크롬 확장프로그램**.
 - Supabase 캐싱 → 로컬스토리지로 대체
 - Stripe 결제 연동 → 사용자 생기면 추가
 - 쿠팡/네이버 adapter → 아마존 US 먼저
-- 백엔드 서버 → content script에서 직접 OpenAI 호출로 시작
+- 백엔드 서버 → 서비스 워커에서 OpenAI 호출로 시작 (MV3 콘텐츠 스크립트는 페이지 CORS로 api.openai.com 호출 불가)
 
 ## 기술 스택
 

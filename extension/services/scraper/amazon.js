@@ -1,10 +1,9 @@
 /**
  * Amazon Review Scraper
  *
- * 3-tier fallback 전략:
+ * 2-tier fallback 전략:
  *   1순위: 페이지 내 <script> 임베딩 JSON 추출 (SSR 데이터)
- *   2순위: XHR/fetch 인터셉션 (동적 로딩 캐치)
- *   3순위: DOM 파싱 (최후 수단)
+ *   2순위: DOM 파싱 (최후 수단 — 전체 리뷰는 service worker의 chrome.tabs 방식으로 수집)
  */
 window.AmazonScraper = (() => {
 
@@ -115,7 +114,7 @@ window.AmazonScraper = (() => {
       }
     });
 
-    console.log('[ReviewRadar] Tier-3: DOM fallback, reviews:', reviews.length);
+    console.log('[ReviewRadar] Tier-2: DOM fallback, reviews:', reviews.length);
     return reviews;
   }
 
@@ -179,7 +178,7 @@ window.AmazonScraper = (() => {
       document.querySelector('h1.a-size-large')?.textContent.trim() ||
       'Unknown Product';
 
-    const asinMatch = window.location.pathname.match(/\/dp\/([A-Z0-9]{10})/);
+    const asinMatch = window.location.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/);
     product.asin = asinMatch ? asinMatch[1] : null;
 
     const ratingAttr =

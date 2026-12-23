@@ -24,6 +24,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const resultDesc   = document.getElementById('result-desc');
   const resultMeta   = document.getElementById('result-meta');
 
+  // 상품 상세 URL: /dp/<ASIN>, /<slug>/dp/<ASIN>, /gp/product/<ASIN>
+  // (초기 로딩보다 위에 선언해야 loadCurrentTabResult에서 사용할 수 있다)
+  const PRODUCT_URL_RE = /^https:\/\/www\.amazon\.com\/(?:[^/?#]+\/)*(?:dp|gp\/product)\/[A-Z0-9]{10}(?:[/?#]|$)/;
+  const ASIN_RE = /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/;
+
   // ── 초기 데이터 로딩 ──────────────────────────────────────────────────────
   await Promise.all([
     loadApiKey(),
@@ -81,10 +86,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadCurrentTabResult() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.url?.match(/amazon\.com\/.*\/dp\//)) return;
+    if (!tab?.url || !PRODUCT_URL_RE.test(tab.url)) return;
 
     // URL에서 ASIN 추출
-    const asinMatch = tab.url.match(/\/dp\/([A-Z0-9]{10})/);
+    const asinMatch = tab.url.match(ASIN_RE);
     if (!asinMatch) return;
 
     const asin = asinMatch[1];
