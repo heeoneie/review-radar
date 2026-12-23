@@ -2,8 +2,14 @@
  * AI Analyzer
  * OpenAI gpt-4o-mini를 사용한 리뷰 신뢰도 분석
  * 패턴 분석의 보조 역할 - API 키 없으면 스킵
+ *
+ * 이 파일은 두 곳에서 로드된다:
+ *   - content script (manifest content_scripts)   → combineScores 사용
+ *   - service worker (importScripts)              → analyzeWithAI 실행
+ * MV3의 콘텐츠 스크립트는 페이지 출처의 CORS 규칙을 받아 api.openai.com POST 응답이
+ * 차단되므로, 실제 OpenAI 호출은 서비스 워커(host_permissions로 CORS 우회)에서 수행한다.
  */
-window.AIAnalyzer = (() => {
+(function (root) {
 
   const ENDPOINT = 'https://api.openai.com/v1/chat/completions';
   const MODEL    = 'gpt-4o-mini';
@@ -12,14 +18,21 @@ window.AIAnalyzer = (() => {
   // 프롬프트 구성
   // ─────────────────────────────────────────────────────────────────────────
 
+  function formatDate(d) {
+    if (!d) return null;
+    if (d instanceof Date) return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+    const parsed = new Date(d);
+    return isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+  }
+
   function buildPrompt(reviews) {
     const reviewsData = reviews.map(r => ({
       review_id:   r.id,
       rating:      r.rating,
       title:       r.title,
-      body:        r.body.slice(0, 400), // 토큰 절약
+      body:        (r.body || '').slice(0, 400), // 토큰 절약
       is_verified: r.isVerified,
-      date:        r.date instanceof Date ? r.date.toISOString().slice(0, 10) : null,
+      date:        formatDate(r.date),
     }));
 
     return `Analyze these Amazon product reviews and rate each one's authenticity from 0–100.
@@ -40,7 +53,7 @@ risk_level must be one of: "low", "medium", "high"`;
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // OpenAI 호출
+  // OpenAI 호출 (서비스 워커에서 실행)
   // ─────────────────────────────────────────────────────────────────────────
 
   async function analyzeWithAI(reviews, apiKey) {
@@ -105,5 +118,5 @@ risk_level must be one of: "low", "medium", "high"`;
     return Math.round(patternScore * 0.4 + aiResult.aggregateScore * 0.6);
   }
 
-  return { analyzeWithAI, combineScores };
-})();
+  root.AIAnalyzer = { analyzeWithAI, combineScores };
+})(typeof globalThis !== 'undefined' ? globalThis : self);

@@ -73,20 +73,19 @@
 extension/
 ├── manifest.json              Manifest V3
 ├── content/
-│   ├── content.js             페이지 주입, 배지·사이드패널 렌더
-│   └── interceptor.js         XHR 인터셉트
+│   └── content.js             페이지 주입, 배지·사이드패널 렌더
 ├── background/
-│   └── service-worker.js      백그라운드 탭 스크래핑 조율
+│   └── service-worker.js      백그라운드 탭 스크래핑 조율, OpenAI 호출 대행
 ├── services/
 │   ├── scraper/amazon.js      리뷰 수집·파싱
 │   └── analyzer/
 │       ├── pattern.js         4개 신호 로컬 분석
-│       └── ai.js              OpenAI 호출 + 점수 합산
+│       └── ai.js              OpenAI 호출 + 점수 합산 (호출은 서비스 워커에서 실행)
 ├── popup/                     설정 UI
 └── _locales/                  en · ko
 ```
 
-JavaScript 약 1,450줄, 의존성 없음(프레임워크 미사용).
+JavaScript 약 1,410줄, 의존성 없음(프레임워크 미사용).
 
 ---
 
@@ -112,7 +111,7 @@ JavaScript 약 1,450줄, 의존성 없음(프레임워크 미사용).
 | Supabase 캐싱 | 로컬스토리지 |
 | Stripe 결제 | 없음 |
 | 쿠팡 · 네이버 지원 | 아마존 US 먼저 |
-| 백엔드 서버 | content script에서 직접 OpenAI 호출 |
+| 백엔드 서버 | 서비스 워커에서 OpenAI 호출 (사용자 본인 API 키) |
 
 ---
 

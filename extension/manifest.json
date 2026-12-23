@@ -8,9 +8,7 @@
 
   "permissions": [
     "storage",
-    "activeTab",
-    "scripting",
-    "tabs"
+    "scripting"
   ],
 
   "host_permissions": [
@@ -24,7 +22,11 @@
 
   "content_scripts": [
     {
-      "matches": ["https://www.amazon.com/*/dp/*", "https://www.amazon.com/dp/*"],
+      "matches": [
+        "https://www.amazon.com/*/dp/*",
+        "https://www.amazon.com/dp/*",
+        "https://www.amazon.com/gp/product/*"
+      ],
       "js": [
         "services/scraper/amazon.js",
         "services/analyzer/pattern.js",
@@ -49,12 +51,5 @@
     "16": "assets/icons/icon16.png",
     "48": "assets/icons/icon48.png",
     "128": "assets/icons/icon128.png"
-  },
-
-  "web_accessible_resources": [
-    {
-      "resources": ["content/interceptor.js"],
-      "matches": ["https://www.amazon.com/*"]
-    }
-  ]
+  }
 }

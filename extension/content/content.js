@@ -40,18 +40,15 @@
     // 2. 패턴 분석 (로컬, 즉시)
     const pattern = window.PatternAnalyzer.analyze(scraped.reviews, scraped.product);
 
-    // 3. AI 분석 (API 키 있을 때만)
-    const apiKey = await getApiKey();
-    let ai = null;
+    // 3. AI 분석 (API 키가 저장돼 있을 때만) — OpenAI 호출은 서비스 워커가 대행한다
+    //    (콘텐츠 스크립트에서 직접 fetch하면 페이지 출처 CORS로 응답이 차단됨)
+    const ai = await requestAIAnalysis(scraped.reviews);
     let finalScore = pattern.score;
     let finalGrade = pattern.grade;
 
-    if (apiKey) {
-      ai = await window.AIAnalyzer.analyzeWithAI(scraped.reviews, apiKey);
-      if (ai && !ai.error) {
-        finalScore = window.AIAnalyzer.combineScores(pattern.score, ai);
-        finalGrade = window.PatternAnalyzer.scoreToGrade(finalScore);
-      }
+    if (ai && !ai.error) {
+      finalScore = window.AIAnalyzer.combineScores(pattern.score, ai);
+      finalGrade = window.PatternAnalyzer.scoreToGrade(finalScore);
     }
 
     const result = {
@@ -79,7 +76,7 @@
   // ─────────────────────────────────────────────────────────────────────────
 
   function extractASIN() {
-    const m = window.location.pathname.match(/\/dp\/([A-Z0-9]{10})/);
+    const m = window.location.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/);
     return m ? m[1] : null;
   }
 
@@ -105,12 +102,28 @@
     chrome.runtime.sendMessage({ type: 'SET_CACHE', asin, data });
   }
 
-  function getApiKey() {
-    return new Promise(resolve =>
-      chrome.runtime.sendMessage({ type: 'GET_API_KEY' }, res =>
-        resolve(res?.apiKey || null)
-      )
-    );
+  // 서비스 워커에 AI 분석을 요청한다. API 키가 없으면 { ai: null }이 돌아온다.
+  async function requestAIAnalysis(reviews) {
+    // chrome.runtime 메시지는 JSON 직렬화되므로 필요한 필드만 넘긴다
+    const payload = reviews.map(r => ({
+      id:         r.id,
+      rating:     r.rating,
+      title:      r.title,
+      body:       r.body,
+      isVerified: r.isVerified,
+      date:       r.date instanceof Date ? r.date.toISOString().slice(0, 10) : (r.date || null),
+    }));
+
+    try {
+      return await new Promise(resolve =>
+        chrome.runtime.sendMessage({ type: 'AI_ANALYZE', reviews: payload }, res => {
+          if (chrome.runtime.lastError) { resolve(null); return; }
+          resolve(res?.ai || null);
+        })
+      );
+    } catch {
+      return null;
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────

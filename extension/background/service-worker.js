@@ -3,7 +3,10 @@
  * - API 키 관리 (chrome.storage.local)
  * - 24h 캐시 관리
  * - 통계 (분석 횟수, 가짜 의심 탐지 횟수)
+ * - OpenAI 호출 대행 (콘텐츠 스크립트는 페이지 출처 CORS 제약을 받으므로 SW에서 호출)
  */
+
+importScripts('/services/analyzer/ai.js');
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') {
@@ -81,6 +84,26 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         chrome.storage.local.set({ stats }, () => sendResponse({ success: true }));
       });
       return true;
+
+    // ── AI 분석 (OpenAI 호출) ────────────────────────────────────────────────
+    // MV3 콘텐츠 스크립트의 fetch는 페이지 출처(amazon.com)의 CORS 규칙을 따라
+    // api.openai.com POST 응답이 차단된다. 서비스 워커는 host_permissions로 CORS를
+    // 우회할 수 있고, API 키도 여기서만 읽으므로 콘텐츠 스크립트에 키를 넘겨주지 않는다.
+    case 'AI_ANALYZE': {
+      const reviews = Array.isArray(msg.reviews) ? msg.reviews : [];
+      if (!reviews.length) { sendResponse({ ai: null }); return false; }
+      chrome.storage.local.get(['openai_api_key'], async res => {
+        const apiKey = res.openai_api_key || null;
+        if (!apiKey) { sendResponse({ ai: null }); return; }
+        try {
+          const ai = await AIAnalyzer.analyzeWithAI(reviews, apiKey);
+          sendResponse({ ai });
+        } catch (e) {
+          sendResponse({ ai: { error: e.message || String(e) } });
+        }
+      });
+      return true;
+    }
 
     // ── 탭 기반 전체 리뷰 스크래핑 ────────────────────────────────────────────
     case 'SCRAPE_ALL_REVIEWS': {
